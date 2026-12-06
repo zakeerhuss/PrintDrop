@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PrintDrop Admin — {{ settings.shop_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <header class="bg-white border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <h1 class="font-extrabold text-xl text-indigo-950">🖨️ PrintDrop Admin</h1>
+      <button onclick="toggleShop()" id="shopToggleBtn" class="px-3 py-1 rounded-full text-xs font-bold {{ 'bg-emerald-100 text-emerald-800' if settings.shop_open == '1' else 'bg-amber-100 text-amber-800' }}">
+        {{ '● Shop Status: OPEN' if settings.shop_open == '1' else '● Shop Status: PAUSED' }}
+      </button>
+      <span class="text-xs px-2.5 py-1 rounded-full {{ 'bg-indigo-50 text-indigo-700' if tunnel_active else 'bg-slate-100 text-slate-600' }}">
+        {{ '🌐 Tunnel Active' if tunnel_active else '🏠 Local Wi-Fi' }}
+      </span>
+      {% if settings.wa_enabled == '1' %}
+      <span class="text-xs px-2.5 py-1 rounded-full {{ 'bg-emerald-50 text-emerald-700' if wa_state.connected else 'bg-amber-50 text-amber-700' }}">
+        {{ '💬 WhatsApp Connected' if wa_state.connected else '💬 WhatsApp Ready' }}
+      </span>
+      {% endif %}
+    </div>
+
+    <div class="flex items-center gap-3 text-xs">
+      <div class="bg-slate-100 px-3 py-1.5 rounded-lg font-semibold">
+        Today: ₹{{ stats.upi }} UPI | ₹{{ stats.cash }} Cash | {{ stats.pages }} Pages
+      </div>
+      <a href="/admin/poster" target="_blank" class="bg-indigo-600 text-white px-3 py-2 rounded-lg font-bold">Print QR Poster</a>
+      <button onclick="document.getElementById('setupModal').classList.remove('hidden')" class="border border-slate-300 px-3 py-2 rounded-lg font-semibold">⚙️ Setup, Tunnel & WhatsApp</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+    <div class="lg:col-span-3 space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 flex gap-3">
+        <input id="searchBox" onkeyup="filterJobs()" type="text" placeholder="Search Job ID (e.g. XRX-104)..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2 text-base font-bold uppercase" />
+        <button onclick="location.reload()" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-semibold">Refresh</button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-50 border-b text-xs uppercase text-slate-500">
+            <tr>
+              <th class="p-3">Job ID</th>
+              <th class="p-3">Files & Specs</th>
+              <th class="p-3">Amount & Mode</th>
+              <th class="p-3">Printer Routing</th>
+              <th class="p-3">Action</th>
+            </tr>
+          </thead>
+          <tbody id="jobsTable">
+            {% for job in jobs %}
+            <tr class="border-b hover:bg-slate-50 job-row" data-jobid="{{ job.job_id }}">
+              <td class="p-3">
+                <div class="font-black text-indigo-950 text-base">{{ job.job_id }}</div>
+                {% if job.wa_chat_id %}<span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">💬 WhatsApp</span>{% endif %}
+              </td>
+              <td class="p-3 space-y-1">
+                {% for it in job['items'] %}
+                <div class="text-xs">
+                  <span class="font-bold">{{ it.filename }}</span>
+                  <span class="text-slate-500">({{ it.total_pages }}p × {{ it.copies }} • {{ it.color_mode|upper }} • {{ 'Duplex' if it.duplex else 'Single' }} • {{ it.nup }}-up)</span>
+                  {% if it.spiral_binding %}<span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded font-bold ml-1">+ SPIRAL</span>{% endif %}
+                  {% if it.lamination %}<span class="bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold ml-1">+ LAMINATION</span>{% endif %}
+                </div>
+                {% endfor %}
+              </td>
+              <td class="p-3">
+                <div class="font-bold">₹{{ job.total_amount }}</div>
+                <span class="text-xs px-2 py-0.5 rounded-full font-semibold {{ 'bg-emerald-100 text-emerald-800' if job.status=='PRINTED' else 'bg-amber-100 text-amber-800' }}">
+                  {{ job.payment_method }} • {{ job.status }}
+                </span>
+              </td>
+              <td class="p-3">
+                <select id="printer_{{ job.job_id }}" class="border rounded-lg px-2 py-1 text-xs">
+                  <option value="">Auto-Route (Smart)</option>
+                  {% for p in printers %}
+                  <option value="{{ p }}">{{ p }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td class="p-3">
+                {% if job.files_deleted == 1 %}
+                  <span class="text-xs text-slate-400">Auto-Deleted</span>
+                {% else %}
+                  <button onclick="approveJob('{{ job.job_id }}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                    {{ 'Reprint' if job.status == 'PRINTED' else 'Approve & Print' }}
+                  </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
+        <div class="font-bold text-sm">Detected Printers</div>
+        {% if printers %}
+          {% for p in printers %}
+            <div class="text-xs bg-slate-50 p-2 rounded-lg font-medium">🟢 {{ p }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="text-xs text-amber-700">No OS printers detected. Connect USB/Wi-Fi printer and refresh.</div>
+        {% endif %}
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+        <div class="font-bold text-sm">Customer Portal Links</div>
+        <div><span class="text-slate-500">Permanent Public URL:</span><br><a href="{{ shop_qr_url }}" target="_blank" class="text-indigo-600 font-semibold break-all">{{ shop_qr_url }}</a></div>
+        <div><span class="text-slate-500">Offline Shop Wi-Fi URL:</span><br><span class="font-mono">{{ local_url }}</span></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="setupModal" class="{{ '' if settings.setup_complete == '0' else 'hidden' }} fixed inset-0 bg-black/60 z-40 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 my-8 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h2 class="font-extrabold text-lg">⚙️ PrintDrop Shop, Tunnel & WhatsApp Setup</h2>
+        <button onclick="document.getElementById('setupModal').classList.add('hidden')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div>
+          <label class="font-bold block mb-1">Shop Name</label>
+          <input id="cfg_shop_name" value="{{ settings.shop_name }}" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="font-bold block mb-1">Merchant UPI ID (Zero-Fee)</label>
+          <input id="cfg_upi_id" value="{{ settings.upi_id }}" placeholder="yourshop@okicici" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-xs space-y-2">
+        <div class="font-bold text-indigo-950 text-sm">🌐 1. Free Cloudflare Permanent Tunnel (Fixed QR Forever)</div>
+        <ol class="list-decimal ml-4 space-y-1 text-indigo-900">
+          <li>Sign up free at <b>one.dash.cloudflare.com</b> → <b>Networks → Tunnels → Create a tunnel</b> (<code>Cloudflared</code>).</li>
+          <li>Point your subdomain (e.g. <code>print.yourdomain.com</code>) to <code>http://localhost:8080</code> and paste the Token & URL below.</li>
+        </ol>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="font-bold block mb-1">Cloudflare Tunnel Token</label>
+            <input id="cfg_token" type="password" value="{{ settings.cf_tunnel_token }}" placeholder="eyJhIjoi..." class="w-full border rounded-lg px-3 py-1.5 bg-white" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">Permanent Public URL</label>
+            <input id="cfg_public_url" value="{{ settings.public_url }}" placeholder="https://print.yourdomain.com" class="w-full border rounded-lg px-3 py-1.5 bg-white" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-emerald-950 text-sm">💬 2. Optional WhatsApp Print Bot ($0 Free)</div>
+          <label class="flex items-center gap-1.5 font-bold text-emerald-900">
+            <input id="cfg_wa_enabled" type="checkbox" {{ 'checked' if settings.wa_enabled=='1' else '' }} /> Enable WhatsApp
+          </label>
+        </div>
+        <p class="text-emerald-900">Customers forward PDFs/photos to your shop WhatsApp and automatically get a pre-loaded link to configure & pay via UPI.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold block mb-1">Shop WhatsApp Number (with country code)</label>
+            <input id="cfg_wa_num" value="{{ settings.wa_number }}" placeholder="919876543210" class="w-full border rounded-lg px-3 py-1.5 bg-white" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1">Bridge Status</label>
+            <div id="waStatusBox" class="bg-white border rounded-lg px-3 py-1.5 font-semibold text-emerald-800">{{ wa_state.status_text }}</div>
+          </div>
+        </div>
+        <div id="waQrContainer" class="hidden flex items-center gap-3 bg-white p-3 rounded-lg border">
+          <img id="waQrImg" class="w-28 h-28 border rounded" alt="WhatsApp QR" />
+          <div class="text-xs text-slate-600">Open <b>WhatsApp Business → Linked Devices → Link a Device</b> on your shop phone and scan this QR code once.</div>
+        </div>
+        <details class="pt-1">
+          <summary class="cursor-pointer font-semibold text-emerald-800">Advanced: Official Meta Cloud API Credentials (Optional)</summary>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2 pt-2">
+            <input id="cfg_wa_phone_id" value="{{ settings.wa_phone_id }}" placeholder="Phone Number ID" class="border rounded px-2 py-1 bg-white" />
+            <input id="cfg_wa_verify" value="{{ settings.wa_verify_token }}" placeholder="Verify Token" class="border rounded px-2 py-1 bg-white" />
+            <input id="cfg_wa_token" type="password" value="{{ settings.wa_cloud_token }}" placeholder="Permanent Access Token" class="border rounded px-2 py-1 bg-white" />
+          </div>
+        </details>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label class="font-bold block mb-1">Default B&W Printer</label>
+          <select id="cfg_p_bw" class="w-full border rounded-lg px-2 py-2">
+            <option value="">-- Select --</option>
+            {% for p in printers %}<option value="{{ p }}" {{ 'selected' if settings.printer_bw==p else '' }}>{{ p }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="font-bold block mb-1">Default Color Printer</label>
+          <select id="cfg_p_color" class="w-full border rounded-lg px-2 py-2">
+            <option value="">-- Select --</option>
+            {% for p in printers %}<option value="{{ p }}" {{ 'selected' if settings.printer_color==p else '' }}>{{ p }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="font-bold block mb-1">A3 / Bulk Printer</label>
+          <select id="cfg_p_a3" class="w-full border rounded-lg px-2 py-2">
+            <option value="">-- Same as Default --</option>
+            {% for p in printers %}<option value="{{ p }}" {{ 'selected' if settings.printer_a3==p else '' }}>{{ p }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 md:grid-cols-6 gap-2 text-xs">
+        <div><label class="block text-slate-500">B&W 1-Side</label><input id="r_bw1" type="number" step="0.5" value="{{ settings.rate_card_obj.bw_single }}" class="w-full border rounded px-2 py-1" /></div>
+        <div><label class="block text-slate-500">B&W 2-Side</label><input id="r_bw2" type="number" step="0.5" value="{{ settings.rate_card_obj.bw_duplex }}" class="w-full border rounded px-2 py-1" /></div>
+        <div><label class="block text-slate-500">Color 1-Side</label><input id="r_c1" type="number" step="0.5" value="{{ settings.rate_card_obj.color_single }}" class="w-full border rounded px-2 py-1" /></div>
+        <div><label class="block text-slate-500">Color 2-Side</label><input id="r_c2" type="number" step="0.5" value="{{ settings.rate_card_obj.color_duplex }}" class="w-full border rounded px-2 py-1" /></div>
+        <div><label class="block text-slate-500">Spiral Bind</label><input id="r_sp" type="number" step="1" value="{{ settings.rate_card_obj.spiral_binding }}" class="w-full border rounded px-2 py-1" /></div>
+        <div><label class="block text-slate-500">Lamination</label><input id="r_lam" type="number" step="1" value="{{ settings.rate_card_obj.lamination }}" class="w-full border rounded px-2 py-1" /></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="saveSetup()" class="bg-indigo-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold">Save & Activate Shop</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function filterJobs() {
+      const q = document.getElementById("searchBox").value.trim().toUpperCase();
+      document.querySelectorAll(".job-row").forEach(row => {
+        row.style.display = row.dataset.jobid.includes(q) ? "" : "none";
+      });
+    }
+
+    async function toggleShop() {
+      await fetch("/api/admin/toggle-shop", { method: "POST" });
+      location.reload();
+    }
+
+    async function approveJob(jobId) {
+      const override = document.getElementById(`printer_${jobId}`).value;
+      const res = await fetch(`/api/admin/approve/${jobId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ override_printer: override })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Print failed");
+      alert(`✅ Job ${jobId} sent to printer!`);
+      location.reload();
+    }
+
+    async function saveSetup() {
+      const payload = {
+        shop_name: document.getElementById("cfg_shop_name").value,
+        upi_id: document.getElementById("cfg_upi_id").value,
+        cf_tunnel_token: document.getElementById("cfg_token").value,
+        public_url: document.getElementById("cfg_public_url").value,
+        wa_enabled: document.getElementById("cfg_wa_enabled").checked,
+        wa_number: document.getElementById("cfg_wa_num").value,
+        wa_phone_id: document.getElementById("cfg_wa_phone_id").value,
+        wa_verify_token: document.getElementById("cfg_wa_verify").value,
+        wa_cloud_token: document.getElementById("cfg_wa_token").value,
+        printer_bw: document.getElementById("cfg_p_bw").value,
+        printer_color: document.getElementById("cfg_p_color").value,
+        printer_a3: document.getElementById("cfg_p_a3").value,
+        rate_card: {
+          bw_single: parseFloat(document.getElementById("r_bw1").value) || 2,
+          bw_duplex: parseFloat(document.getElementById("r_bw2").value) || 3,
+          color_single: parseFloat(document.getElementById("r_c1").value) || 10,
+          color_duplex: parseFloat(document.getElementById("r_c2").value) || 18,
+          a3_multiplier: 2.0,
+          id_card_merge: 10.0,
+          spiral_binding: parseFloat(document.getElementById("r_sp").value) || 30,
+          lamination: parseFloat(document.getElementById("r_lam").value) || 20
+        }
+      };
+      const res = await fetch("/api/admin/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      alert(data.message);
+      location.reload();
+    }
+
+    setInterval(async () => {
+      if (document.getElementById("setupModal").classList.contains("hidden")) return;
+      const res = await fetch("/api/whatsapp/status");
+      if (!res.ok) return;
+      const st = await res.json();
+      document.getElementById("waStatusBox").innerText = st.status_text;
+      const qrBox = document.getElementById("waQrContainer");
+      if (st.qr_data) {
+        qrBox.classList.remove("hidden");
+        document.getElementById("waQrImg").src = `/api/qr?data=${encodeURIComponent(st.qr_data)}`;
+      } else {
+        qrBox.classList.add("hidden");
+      }
+    }, 3000);
+  </script>
+</body>
+</html>

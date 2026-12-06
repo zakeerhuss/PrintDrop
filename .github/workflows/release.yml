@@ -1,0 +1,44 @@
+name: Build PrintDrop Windows EXE & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip setuptools wheel
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Download free cloudflared.exe for bundling
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/bin
+          Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile "dist/bin/cloudflared.exe"
+
+      - name: Build PrintDrop.exe
+        run: python build/build_exe.py
+
+      - name: Package Zip Release
+        run: Compress-Archive -Path dist/PrintDrop.exe, dist/bin -DestinationPath PrintDrop-Windows-Portable.zip
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/PrintDrop.exe
+            PrintDrop-Windows-Portable.zip

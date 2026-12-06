@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>QR Counter Poster — {{ shop_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white text-slate-900 flex flex-col items-center justify-center min-h-screen p-8">
+  <div class="border-4 border-indigo-950 rounded-3xl p-8 max-w-xl w-full text-center space-y-5">
+    <div class="text-xs font-bold uppercase tracking-widest text-indigo-600">No Queue • Instant Print</div>
+    <h1 class="text-3xl font-black text-indigo-950">{{ shop_name }}</h1>
+    <p class="text-sm text-slate-600">Upload PDF, Word, Photos & Pay via UPI (Zero Fees)</p>
+
+    <div class="grid grid-cols-1 {{ 'sm:grid-cols-2' if wa_url else '' }} gap-6 items-center justify-center my-4">
+      <div class="flex flex-col items-center">
+        <div class="text-xs font-bold uppercase text-indigo-900 mb-2">🌐 Scan for Web Portal</div>
+        <img src="/api/qr?data={{ qr_url | urlencode }}" class="w-52 h-52 border-2 border-slate-200 rounded-2xl p-2" />
+        <div class="text-[11px] font-mono bg-slate-100 py-1 px-2 rounded mt-2 break-all">{{ qr_url }}</div>
+      </div>
+
+      {% if wa_url %}
+      <div class="flex flex-col items-center">
+        <div class="text-xs font-bold uppercase text-emerald-800 mb-2">💬 Scan for WhatsApp Print</div>
+        <img src="/api/qr?data={{ wa_url | urlencode }}" class="w-52 h-52 border-2 border-emerald-200 rounded-2xl p-2" />
+        <div class="text-[11px] font-mono bg-emerald-50 text-emerald-900 py-1 px-2 rounded mt-2">+{{ wa_number }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-semibold pt-2 border-t">
+      <div class="bg-slate-50 p-2 rounded">B&W: ₹{{ rates.bw_single }}/pg</div>
+      <div class="bg-slate-50 p-2 rounded">Color: ₹{{ rates.color_single }}/pg</div>
+      <div class="bg-slate-50 p-2 rounded">Spiral: ₹{{ rates.spiral_binding }}</div>
+      <div class="bg-slate-50 p-2 rounded">Lamination: ₹{{ rates.lamination }}</div>
+    </div>
+    <p class="text-[11px] text-slate-400">🔒 Your files are automatically deleted immediately after printing.</p>
+  </div>
+  <button onclick="window.print()" class="mt-6 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold print:hidden">🖨️ Print This A4 Poster</button>
+</body>
+</html>

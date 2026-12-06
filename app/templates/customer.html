@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ shop_name }} — PrintDrop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-28">
+  <header class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between sticky top-0 z-20">
+    <div>
+      <h1 class="font-bold text-lg text-indigo-950">{{ shop_name }}</h1>
+      <p class="text-xs text-slate-500">Powered by PrintDrop • Zero-Retention</p>
+    </div>
+    {% if shop_open %}
+      <span class="bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1 rounded-full">● Shop Open</span>
+    {% else %}
+      <span class="bg-amber-100 text-amber-800 text-xs font-semibold px-3 py-1 rounded-full">● Counter Paused</span>
+    {% endif %}
+  </header>
+
+  <main class="max-w-lg mx-auto p-4 space-y-4">
+    {% if not shop_open %}
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center">
+        <h2 class="font-bold text-amber-900 text-lg">Counter Temporarily Paused</h2>
+        <p class="text-sm text-amber-700 mt-1">Please check with the shop operator or refresh in a moment.</p>
+      </div>
+    {% else %}
+
+    <div id="uploadSection" class="space-y-3">
+      <label class="block bg-white border-2 border-dashed border-indigo-300 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-500 transition">
+        <input id="fileInput" type="file" multiple class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp" />
+        <div class="text-4xl mb-2">☁️</div>
+        <div class="font-bold text-base text-indigo-950">Tap to Upload Files or Photos</div>
+        <div class="text-xs text-slate-500 mt-1">PDF • Word • Excel • PPT • JPG / PNG (Max 30MB)</div>
+      </label>
+
+      <div class="grid grid-cols-1 {{ 'sm:grid-cols-2' if wa_direct_link else '' }} gap-2">
+        <button onclick="openIdCardModal()" class="w-full bg-white border border-indigo-200 text-indigo-800 font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm">
+          🪪 ID Card Front & Back Mode
+        </button>
+        {% if wa_direct_link %}
+        <a href="{{ wa_direct_link }}" target="_blank" class="w-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm text-center">
+          💬 Forward Files via WhatsApp
+        </a>
+        {% endif %}
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200">
+        <div class="font-semibold text-sm text-slate-800 mb-2">Today's Rate Card</div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <span class="bg-slate-100 px-2.5 py-1 rounded-lg">B&W ₹{{ rates.bw_single }}/pg</span>
+          <span class="bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg">Color ₹{{ rates.color_single }}/pg</span>
+          <span class="bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-lg">Spiral ₹{{ rates.spiral_binding }}</span>
+          <span class="bg-purple-50 text-purple-800 px-2.5 py-1 rounded-lg">Lamination ₹{{ rates.lamination }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="cartContainer" class="space-y-4"></div>
+
+    <div id="paymentSection" class="hidden bg-white rounded-2xl p-5 border border-slate-200 text-center space-y-4">
+      <div id="payPrompt">
+        <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Step 2 • Complete Payment</div>
+        <h2 class="text-2xl font-extrabold text-slate-900 mt-1">Pay ₹<span id="payAmount">0</span></h2>
+        <div id="qrBox" class="my-4 flex justify-center">
+          <img id="upiQrImg" class="w-48 h-48 border rounded-xl p-2" alt="UPI QR" />
+        </div>
+        <div class="text-xs font-semibold text-slate-600 mb-2">Tap your UPI app or scan the QR above:</div>
+        <div class="grid grid-cols-3 gap-2">
+          <a id="gpayLink" href="#" class="bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs shadow">GPay</a>
+          <a id="phonepeLink" href="#" class="bg-purple-700 text-white font-bold py-2.5 rounded-xl text-xs shadow">PhonePe</a>
+          <a id="paytmLink" href="#" class="bg-sky-500 text-white font-bold py-2.5 rounded-xl text-xs shadow">Paytm</a>
+        </div>
+        <div class="mt-3 text-xs text-slate-500">
+          UPI ID: <span id="upiIdText" class="font-mono font-semibold"></span>
+          <button onclick="copyUpi()" class="ml-2 text-indigo-600 underline">Copy</button>
+        </div>
+      </div>
+
+      <div class="border-t pt-4">
+        <div class="text-xs text-slate-500 uppercase font-semibold">Your Counter Job ID</div>
+        <div id="jobIdDisplay" class="text-4xl font-black tracking-wider text-indigo-950 bg-slate-100 py-3 rounded-xl my-2">XRX-000</div>
+        <div id="liveStatusBadge" class="inline-block bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">
+          Waiting for Counter Approval...
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Show this Job ID at the counter. Your files auto-delete right after printing.</p>
+      </div>
+    </div>
+
+    {% endif %}
+  </main>
+
+  <div id="idModal" class="hidden fixed inset-0 bg-black/50 z-30 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3">
+      <h3 class="font-bold text-base">🪪 ID Card Front & Back Merger</h3>
+      <p class="text-xs text-slate-500">Places Front & Back neatly on one A4 sheet (85.6 × 54 mm).</p>
+      <div>
+        <label class="text-xs font-semibold">1. Front Side Photo/PDF</label>
+        <input id="idFrontInput" type="file" accept=".jpg,.jpeg,.png,.pdf" class="block w-full text-xs mt-1" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold">2. Back Side Photo/PDF (Optional)</label>
+        <input id="idBackInput" type="file" accept=".jpg,.jpeg,.png,.pdf" class="block w-full text-xs mt-1" />
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeIdCardModal()" class="flex-1 py-2 border rounded-xl text-sm">Cancel</button>
+        <button onclick="submitIdCard()" class="flex-1 py-2 bg-indigo-600 text-white rounded-xl text-sm font-semibold">Add to Cart</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="checkoutBar" class="hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-3 z-20">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div>
+        <div class="text-xs text-slate-500">Total Bill</div>
+        <div class="text-xl font-extrabold text-slate-900">₹<span id="cartTotal">0</span></div>
+      </div>
+      <div class="flex gap-2">
+        {% if allow_cash %}
+        <button onclick="submitOrder('CASH')" class="px-3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700">
+          Pay Cash
+        </button>
+        {% endif %}
+        <button onclick="submitOrder('UPI')" class="px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-bold shadow">
+          Proceed to UPI Pay →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const preloaded = {{ preloaded_json | default("[]") | safe }};
+    const waChatId = "{{ wa_chat_id }}";
+    let cart = preloaded.map(d => ({
+      file_id: d.file_id,
+      filename: d.filename,
+      status: d.status,
+      page_count: d.page_count,
+      paper_size: d.page_size,
+      copies: 1,
+      color_mode: "bw",
+      color_pages: "",
+      page_range: "all",
+      duplex: false,
+      nup: 1,
+      is_id_card: false,
+      spiral_binding: false,
+      lamination: false
+    }));
+    let activeJobId = null;
+
+    document.getElementById("fileInput")?.addEventListener("change", async (e) => {
+      for (const file of e.target.files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) { alert(data.detail || "Upload failed"); continue; }
+        cart.push({
+          file_id: data.file_id,
+          filename: data.filename,
+          status: data.status,
+          page_count: data.page_count,
+          paper_size: data.page_size,
+          copies: 1,
+          color_mode: "bw",
+          color_pages: "",
+          page_range: "all",
+          duplex: false,
+          nup: 1,
+          is_id_card: false,
+          spiral_binding: false,
+          lamination: false
+        });
+      }
+      e.target.value = "";
+      renderCart();
+    });
+
+    function openIdCardModal() { document.getElementById("idModal").classList.remove("hidden"); }
+    function closeIdCardModal() { document.getElementById("idModal").classList.add("hidden"); }
+
+    async function submitIdCard() {
+      const f1 = document.getElementById("idFrontInput").files[0];
+      const f2 = document.getElementById("idBackInput").files[0];
+      if (!f1) return alert("Please select Front side file.");
+      const fd1 = new FormData(); fd1.append("file", f1);
+      const r1 = await (await fetch("/api/upload", { method: "POST", body: fd1 })).json();
+      let backId = "";
+      if (f2) {
+        const fd2 = new FormData(); fd2.append("file", f2);
+        const r2 = await (await fetch("/api/upload", { method: "POST", body: fd2 })).json();
+        backId = r2.file_id;
+      }
+      cart.push({
+        file_id: r1.file_id,
+        back_file_id: backId,
+        filename: "ID_Card_Merged.pdf",
+        status: "OK",
+        page_count: 1,
+        paper_size: "A4",
+        copies: 1,
+        color_mode: "color",
+        duplex: false,
+        nup: 1,
+        is_id_card: true,
+        spiral_binding: false,
+        lamination: true
+      });
+      closeIdCardModal();
+      renderCart();
+    }
+
+    async function unlockPdf(idx) {
+      const pwd = document.getElementById(`pwd_${idx}`).value;
+      const fd = new FormData();
+      fd.append("file_id", cart[idx].file_id);
+      fd.append("password", pwd);
+      const res = await fetch("/api/unlock", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Wrong password");
+      cart[idx].status = "OK";
+      cart[idx].page_count = data.page_count;
+      cart[idx].paper_size = data.page_size;
+      renderCart();
+    }
+
+    async function updateQuote() {
+      const res = await fetch("/api/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart })
+      });
+      const data = await res.json();
+      document.getElementById("cartTotal").innerText = data.total;
+    }
+
+    function renderCart() {
+      const container = document.getElementById("cartContainer");
+      const bar = document.getElementById("checkoutBar");
+      if (cart.length === 0) {
+        container.innerHTML = "";
+        bar.classList.add("hidden");
+        return;
+      }
+      bar.classList.remove("hidden");
+      container.innerHTML = cart.map((item, idx) => {
+        if (item.status === "LOCKED") {
+          return `
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-2">
+              <div class="font-bold text-sm">🔒 ${item.filename} is Password-Protected</div>
+              <div class="flex gap-2">
+                <input id="pwd_${idx}" type="password" placeholder="Enter PDF password" class="flex-1 border rounded-lg px-3 py-1.5 text-sm" />
+                <button onclick="unlockPdf(${idx})" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-sm font-semibold">Unlock</button>
+              </div>
+            </div>`;
+        }
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <div class="flex items-start gap-3">
+              <img src="/api/preview/${item.file_id}?page=0" class="w-14 h-18 object-cover rounded-lg border bg-slate-100" />
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-sm truncate">${item.filename}</div>
+                <div class="text-xs text-slate-500">${item.page_count} page(s) • ${item.paper_size} ${item.is_id_card ? "• ID Card Mode" : ""}</div>
+              </div>
+              <button onclick="cart.splice(${idx},1); renderCart();" class="text-xs text-rose-600 font-semibold">Remove</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="text-slate-500 block mb-1">Copies</label>
+                <input type="number" min="1" max="500" value="${item.copies}" onchange="cart[${idx}].copies=parseInt(this.value)||1; updateQuote();" class="w-full border rounded-lg px-2.5 py-1.5 font-semibold" />
+              </div>
+              <div>
+                <label class="text-slate-500 block mb-1">Color Mode</label>
+                <select onchange="cart[${idx}].color_mode=this.value; renderCart();" class="w-full border rounded-lg px-2 py-1.5 font-semibold">
+                  <option value="bw" ${item.color_mode==='bw'?'selected':''}>Black & White</option>
+                  <option value="color" ${item.color_mode==='color'?'selected':''}>Full Color</option>
+                  ${!item.is_id_card ? `<option value="mixed" ${item.color_mode==='mixed'?'selected':''}>Mixed B&W + Color</option>` : ''}
+                </select>
+              </div>
+            </div>
+
+            ${item.color_mode === 'mixed' ? `
+              <div class="text-xs">
+                <label class="text-indigo-700 font-semibold block mb-1">Which pages should be Color? (e.g. 1, 5-7)</label>
+                <input type="text" value="${item.color_pages}" placeholder="e.g. 2, 10-12" onchange="cart[${idx}].color_pages=this.value; updateQuote();" class="w-full border border-indigo-300 rounded-lg px-2.5 py-1.5" />
+              </div>` : ''}
+
+            ${!item.is_id_card ? `
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div>
+                  <label class="text-slate-500 block mb-1">Sides</label>
+                  <select onchange="cart[${idx}].duplex=(this.value==='true'); updateQuote();" class="w-full border rounded-lg px-2 py-1.5">
+                    <option value="false" ${!item.duplex?'selected':''}>Single</option>
+                    <option value="true" ${item.duplex?'selected':''}>Double</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-slate-500 block mb-1">Pages/Sheet</label>
+                  <select onchange="cart[${idx}].nup=parseInt(this.value); updateQuote();" class="w-full border rounded-lg px-2 py-1.5">
+                    <option value="1" ${item.nup===1?'selected':''}>1-up</option>
+                    <option value="2" ${item.nup===2?'selected':''}>2-up</option>
+                    <option value="4" ${item.nup===4?'selected':''}>4-up</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-slate-500 block mb-1">Pages</label>
+                  <input type="text" value="${item.page_range}" onchange="cart[${idx}].page_range=this.value; updateQuote();" class="w-full border rounded-lg px-2 py-1.5" />
+                </div>
+              </div>` : ''}
+
+            <div class="flex gap-4 text-xs pt-1">
+              <label class="flex items-center gap-1.5">
+                <input type="checkbox" ${item.spiral_binding?'checked':''} onchange="cart[${idx}].spiral_binding=this.checked; updateQuote();" /> Spiral Binding
+              </label>
+              <label class="flex items-center gap-1.5">
+                <input type="checkbox" ${item.lamination?'checked':''} onchange="cart[${idx}].lamination=this.checked; updateQuote();" /> Lamination
+              </label>
+            </div>
+          </div>`;
+      }).join("");
+      updateQuote();
+    }
+
+    async function submitOrder(method) {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart, payment_method: method, wa_chat_id: waChatId })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Checkout failed.");
+
+      activeJobId = data.job_id;
+      document.getElementById("uploadSection").classList.add("hidden");
+      document.getElementById("cartContainer").classList.add("hidden");
+      document.getElementById("checkoutBar").classList.add("hidden");
+      document.getElementById("paymentSection").classList.remove("hidden");
+
+      document.getElementById("jobIdDisplay").innerText = data.job_id;
+      document.getElementById("payAmount").innerText = data.total;
+
+      if (method === "CASH" || !data.upi_uri) {
+        document.getElementById("payPrompt").classList.add("hidden");
+      } else {
+        const qStr = data.upi_uri.split("?")[1] || "";
+        document.getElementById("gpayLink").href = "tez://upi/pay?" + qStr;
+        document.getElementById("phonepeLink").href = "phonepe://pay?" + qStr;
+        document.getElementById("paytmLink").href = "paytmmp://pay?" + qStr;
+        document.getElementById("upiIdText").innerText = data.upi_id;
+        document.getElementById("upiQrImg").src = `/api/qr?data=${encodeURIComponent(data.upi_uri)}`;
+      }
+      pollJobStatus();
+    }
+
+    function copyUpi() {
+      navigator.clipboard.writeText(document.getElementById("upiIdText").innerText);
+      alert("UPI ID copied!");
+    }
+
+    function pollJobStatus() {
+      if (!activeJobId) return;
+      setInterval(async () => {
+        const res = await fetch(`/api/job/${activeJobId}/status`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === "PRINTED") {
+          const badge = document.getElementById("liveStatusBadge");
+          badge.className = "inline-block bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full";
+          badge.innerText = "✅ Printed & Ready for Pickup!";
+        }
+      }, 3000);
+    }
+
+    if (cart.length > 0) renderCart();
+  </script>
+</body>
+</html>
