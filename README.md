@@ -1,6 +1,6 @@
 # PrintDrop
 
-**Zero-Cloud, Open-Source Self-Service Xerox & Print Shop Portal (Web QR + Free WhatsApp Bot + Zero-Fee UPI)**
+**Zero-Cloud, Open-Source Self-Service Xerox & Print Shop Portal (Web QR + Free WhatsApp Bot + Zero-Fee UPI + Auto Data Deletion)**
 
 PrintDrop turns any Windows, macOS, or Linux shop PC into a self-service print kiosk—with **$0 cloud hosting costs**, **$0 payment gateway fees**, **permanent QR posters** via free Cloudflare Named Tunnels, **optional WhatsApp forwarding**, **direct GPay / PhonePe / Paytm UPI deep links**, and **automatic multi-printer routing**.
 
